@@ -1091,6 +1091,19 @@ TEST_CASE("OsmordredProperties") {
     REQUIRE(sameRow(row, calcOsmordred(*benzene)));
   }
 
+  SECTION("timeout lives in Properties") {
+    REQUIRE(props.hasTimeout());
+    REQUIRE(props.getTimeout() == OsmordredOptions().timeout);
+    OsmordredProperties timed;
+    timed.setTimeout(0);
+    auto row = timed.computeProperties(*benzene);
+    REQUIRE(row.size() == ND);
+    CHECK(std::all_of(row.begin(), row.end(),
+                      [](double v) { return std::isnan(v); }));
+    timed.clearTimeout();
+    CHECK(sameRow(timed.computeProperties(*benzene), calcOsmordred(*benzene)));
+  }
+
   SECTION("annotate") {
     ROMol mol(*ethanol);
     auto row = props.computeProperties(mol, true);

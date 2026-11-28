@@ -411,13 +411,18 @@ std::vector<double> calcAllBlocks(const ROMol &mol,
 }
 
 // one molecule: a failing descriptor block gives NaNs for that block only;
-// a timeout or any other std::runtime_error gives a row of NaN. Does not
-// touch the log state.
+// a timeout or any other std::runtime_error gives a row of NaN. A negative
+// timeout means no time limit. Does not touch the log state.
 std::vector<double> calcWithTimeout(const ROMol &mol,
-                                    const OsmordredOptions &opts) {
-  TimePoint end_time = Clock::now() + std::chrono::seconds(opts.timeout);
+                                    const OsmordredOptions &opts,
+                                    double timeoutSeconds) {
+  TimePoint end_time =
+      Clock::now() +
+      std::chrono::duration_cast<Clock::duration>(
+          std::chrono::duration<double>(std::max(timeoutSeconds, 0.0)));
   try {
-    return calcAllBlocks(mol, opts, &end_time);
+    return calcAllBlocks(mol, opts,
+                         timeoutSeconds >= 0.0 ? &end_time : nullptr);
   } catch (const ValueErrorException &) {
     return nanRow();
   } catch (const std::runtime_error &) {
@@ -499,13 +504,15 @@ OsmordredProperties::OsmordredProperties(const OsmordredOptions &opts)
     : Properties(std::vector<std::string>()), d_opts(opts) {
   PRECONDITION(d_opts.isValid(), "Invalid Osmordred Options");
   m_properties = getOsmordredProperties();
+  // a negative OsmordredOptions::timeout has always meant "time out at once"
+  setTimeout(std::max(d_opts.timeout, 0));
 }
 
 std::vector<double> OsmordredProperties::computeProperties(
     const RDKit::ROMol &mol, bool annotate) const {
   std::vector<double> res;
   try {
-    res = calcWithTimeout(mol, d_opts);
+    res = calcWithTimeout(mol, d_opts, getTimeout());
   } catch (const std::bad_alloc &) {
     throw;
   } catch (const std::exception &) {
@@ -536,7 +543,7 @@ std::vector<double> calcOsmordred(const ROMol &mol,
                                   const OsmordredOptions &opts) {
   PRECONDITION(opts.isValid(), "Invalid Osmordred Options");
   RDLog::LogStateSetter guard;
-  return calcWithTimeout(mol, opts);
+  return calcWithTimeout(mol, opts, std::max(opts.timeout, 0));
 }
 
 // v2.0: Batch version from SMILES: parses each SMILES -> NEW mol (tautomer

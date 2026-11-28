@@ -32,6 +32,7 @@
 #include "Property.h"
 #include <RDGeneral/types.h>
 #include <RDGeneral/Invariant.h>
+#include <RDGeneral/RDLog.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/Atom.h>
 #include <GraphMol/Descriptors/MolDescriptors.h>
@@ -46,6 +47,7 @@
 #include <algorithm>
 #include <exception>
 #include <atomic>
+#include <chrono>
 #include <limits>
 #include <map>
 #include <new>
@@ -372,13 +374,28 @@ class PropertyCalculator {
 };
 }  // namespace
 
-std::vector<double> Properties::computeValues(const RDKit::ROMol &mol) const {
+void Properties::setTimeout(double seconds) {
+  PRECONDITION(seconds >= 0.0, "the timeout must not be negative");
+  d_timeout = seconds;
+}
 
+std::vector<double> Properties::computeValues(const RDKit::ROMol &mol) const {
+  using Clock = std::chrono::steady_clock;
+  const bool timed = hasTimeout();
+  const auto endTime =
+      timed ? Clock::now() + std::chrono::duration_cast<Clock::duration>(
+                                 std::chrono::duration<double>(d_timeout))
+            : Clock::time_point();
   PropertyCalculator calc(mol);
   std::vector<double> res;
   res.reserve(m_properties.size());
   for (const auto &prop : m_properties) {
     res.push_back(calc(*prop));
+    if (timed && Clock::now() >= endTime) {
+      BOOST_LOG(rdWarningLog) << "Property calculation timed out" << std::endl;
+      return std::vector<double>(m_properties.size(),
+                                 std::numeric_limits<double>::quiet_NaN());
+    }
   }
   return res;
 }

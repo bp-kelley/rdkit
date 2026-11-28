@@ -125,6 +125,7 @@ struct RDKIT_DESCRIPTORS_EXPORT VectorElementPropertyFunctor
 class RDKIT_DESCRIPTORS_EXPORT Properties {
  protected:
   std::vector<boost::shared_ptr<PropertyFunctor>> m_properties;
+  double d_timeout = -1.0;  // seconds; negative means no time limit
 
   //! computes the properties for \c mol
   std::vector<double> computeValues(const RDKit::ROMol &mol) const;
@@ -175,6 +176,24 @@ class RDKIT_DESCRIPTORS_EXPORT Properties {
   const std::vector<boost::shared_ptr<PropertyFunctor>> &getProperties() const {
     return m_properties;
   }
+
+  //! Sets a time limit, in seconds, for computing one molecule's properties.
+  /*!
+    The time is checked after each property is computed; a calculation that
+    is already running is not interrupted. When the limit has been reached,
+    the whole row for that molecule is NaN, in computeProperties() and in
+    computePropertiesForMols() alike. By default there is no limit.
+
+    \param seconds  must be >= 0. With 0 every molecule times out once its
+                    first property has been computed.
+  */
+  void setTimeout(double seconds);
+  //! Removes the time limit set by setTimeout()
+  void clearTimeout() { d_timeout = -1.0; }
+  //! Returns whether a time limit is set
+  bool hasTimeout() const { return d_timeout >= 0.0; }
+  //! Returns the time limit in seconds, or a negative value if there is none
+  double getTimeout() const { return d_timeout; }
   void annotateProperties(RDKit::ROMol &mol) const;
 
   //! Register a property function - takes ownership

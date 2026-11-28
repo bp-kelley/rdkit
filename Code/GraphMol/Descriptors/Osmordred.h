@@ -310,12 +310,14 @@ struct RDKIT_DESCRIPTORS_EXPORT OsmordredOptions {
   compute many molecules in parallel; the batch calcOsmordred() overloads are
   thin wrappers around it.
 
-  A molecule that fails, or that takes longer than OsmordredOptions::timeout,
-  gives a row of NaN; std::bad_alloc is rethrown.
+  A molecule that fails, or that takes longer than the time limit, gives a
+  row of NaN; std::bad_alloc is rethrown. The time limit is
+  Properties::setTimeout()'s, initialized from OsmordredOptions::timeout.
 
   getProperties() holds the osmordred property functors (see
   getOsmordredProperties()), but computeProperties() computes all of them
-  together, sharing intermediates and applying OsmordredOptions::timeout.
+  together, sharing intermediates, and checks the time limit after each
+  descriptor block.
 */
 class RDKIT_DESCRIPTORS_EXPORT OsmordredProperties : public Properties {
  public:
@@ -331,6 +333,10 @@ class RDKIT_DESCRIPTORS_EXPORT OsmordredProperties : public Properties {
   std::vector<std::vector<double>> computePropertiesForMols(
       const std::vector<const RDKit::ROMol *> &mols, int numThreads = 1) const;
 
+  //! the options this was constructed with. The time limit is the one
+  //! Properties::setTimeout() holds: it starts as OsmordredOptions::timeout,
+  //! and later calls to setTimeout() or clearTimeout() take precedence over
+  //! getOptions().timeout.
   const OsmordredOptions &getOptions() const { return d_opts; }
 
  private:
