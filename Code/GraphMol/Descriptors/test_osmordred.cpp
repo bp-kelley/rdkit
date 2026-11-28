@@ -1296,7 +1296,7 @@ TEST_CASE("osmordred duplicates of standard descriptors", "[duplicates]") {
       {"Xp-1d", "Chi1"},
       {"Xp-0dv", "chi0v"},
       {"Xp-1dv", "chi1v"},
-      {"J", "BalabanJ"},
+      {"J", "BalabanJUnweighted"},
       {"SLogP", "CrippenClogP"},
       {"SMR", "CrippenMR"},
       {"TopoPSA(NO)", "tpsa"},
@@ -1414,16 +1414,17 @@ TEST_CASE("osmordred duplicates of standard descriptors", "[duplicates]") {
   unsigned int nDiffer = 0;
   for (size_t p = 0; p < pairs.size(); ++p) {
     const auto &st = stats[p];
-    report << (st.differ ? "DIFFERS   " : "IDENTICAL ") << pairs[p].first
-           << " vs " << pairs[p].second << ": " << st.compared - st.differ
-           << "/" << st.compared;
     if (st.differ) {
-      if (!knownDifferent.count(pairs[p].first)) {
-        ++nDiffer;
-      }
+      //if (!knownDifferent.count(pairs[p].first)) {
+      report << (st.differ ? "DIFFERS   " : "IDENTICAL ") << pairs[p].first
+	     << " vs " << pairs[p].second << ": " << st.compared - st.differ
+	     << "/" << st.compared;
+      ++nDiffer;
+      //}
       report << ", max " << st.maxDiff << ", e.g. " << st.example;
+      report << "\n";
     }
-    report << "\n";
+
   }
   INFO(report.str());
   CHECK(nDiffer == 0);

@@ -196,6 +196,8 @@ void _registerDescriptors() {
 #endif
   registerFunc("BalabanJ", balabanJVersion,
                [](const ROMol &m) { return calcBalabanJ(m); });
+  registerFunc("BalabanJUnweighted", balabanJUnweightedVersion,
+               [](const ROMol &m) { return calcBalabanJUnweighted(m); });
   registerFunc("BertzCT", bertzCTVersion,
                [](const ROMol &m) { return calcBertzCT(m); });
   registerFunc("Chi0", chi0Version, calcChi0);
@@ -320,8 +322,7 @@ double failedValue(const PropertyFunctor &prop) {
 // that are elements of it
 class PropertyCalculator {
  public:
-  PropertyCalculator(const ROMol &mol)
-    : d_mol(mol) {}
+  PropertyCalculator(const ROMol &mol) : d_mol(mol) {}
 
   double operator()(const PropertyFunctor &prop) {
     auto vecProp = dynamic_cast<const VectorElementPropertyFunctor *>(&prop);

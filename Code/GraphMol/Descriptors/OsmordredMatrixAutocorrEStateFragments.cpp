@@ -3688,7 +3688,7 @@ std::vector<double> calcInformationContent(
     BOOST_LOG(rdWarningLog)
         << "Error: Molecule has no atoms after adding hydrogens." << std::endl;
     int singleoutputsize = options.maxradius + 1;
-    return nans(7*singleoutputsize);
+    return nans(7 * singleoutputsize);
   }
 
   double nBonds = 0.;
@@ -3705,7 +3705,7 @@ std::vector<double> calcInformationContent(
     BOOST_LOG(rdWarningLog)
         << "Error: ComputePipeline returned empty CN." << std::endl;
     int singleoutputsize = options.maxradius + 1;
-    return nans(7*singleoutputsize);
+    return nans(7 * singleoutputsize);
   }
 
   return ShannonEntropies(CN, options.maxradius, log2nA, log2nB, nAtoms);

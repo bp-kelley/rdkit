@@ -303,40 +303,28 @@ struct RDKIT_DESCRIPTORS_EXPORT OsmordredOptions {
   bool isValid() const;  // !< are the options valid for calculating descriptors
 };
 
-//! The full Osmordred descriptor set as a Descriptors::Properties
+//! Calculate Osmordred Properties
 /*!
-  Each molecule's row is the vector calcOsmordred(mol, opts) returns, in
-  getOsmordredDescriptorNames() order. Use computePropertiesForMols() to
-  compute many molecules in parallel; the batch calcOsmordred() overloads are
-  thin wrappers around it.
+  Calcualtes properties in order of getOsmordredDescriptorNames()
 
   A molecule that fails, or that takes longer than the time limit, gives a
-  row of NaN; std::bad_alloc is rethrown. The time limit is
-  Properties::setTimeout()'s, initialized from OsmordredOptions::timeout.
+  row of NaN; std::bad_alloc is rethrown.
 
-  getProperties() holds the osmordred property functors (see
-  getOsmordredProperties()), but computeProperties() computes all of them
-  together, sharing intermediates, and checks the time limit after each
-  descriptor block.
+  See Properties::setTimeout which is initialized from OsmordredOptions::timeout.
 */
 class RDKIT_DESCRIPTORS_EXPORT OsmordredProperties : public Properties {
  public:
   explicit OsmordredProperties(
       const OsmordredOptions &opts = OsmordredOptions());
 
-  //! computes the full descriptor set for \c mol. Does not silence the RDKit
-  //! logs; the calcOsmordred() functions do.
+  //! computes the full descriptor set for \c mol.
   std::vector<double> computeProperties(const RDKit::ROMol &mol,
                                         bool annotate = false) const override;
-  //! Properties::computePropertiesForMols() with the RDKit logs silenced
-  //! for the duration of the call (once, outside the worker threads)
+  //! computes the full descriptor set for \c all mols.
   std::vector<std::vector<double>> computePropertiesForMols(
       const std::vector<const RDKit::ROMol *> &mols, int numThreads = 1) const;
 
-  //! the options this was constructed with. The time limit is the one
-  //! Properties::setTimeout() holds: it starts as OsmordredOptions::timeout,
-  //! and later calls to setTimeout() or clearTimeout() take precedence over
-  //! getOptions().timeout.
+  //! Return the osmordred options used for cmoputation
   const OsmordredOptions &getOptions() const { return d_opts; }
 
  private:
@@ -346,21 +334,11 @@ class RDKIT_DESCRIPTORS_EXPORT OsmordredProperties : public Properties {
 //! version of the osmordred property functors
 const std::string osmordredVersion = "1.0.0";
 
-//! One property functor per osmordred descriptor, in
+//! Return the property functors for Osmordred Calculations
 //! getOsmordredDescriptorNames() order, built on first use.
 /*!
-  Each is a VectorElementPropertyFunctor of its descriptor block, so the
-  functors can be mixed with the standard ones in a Properties, e.g.
-  Properties({"exactmw", "Vabc"}); Properties::getProperty() finds them by
-  name. A block is computed once per molecule however many of its values are
-  requested. The options and the timeout belong to OsmordredProperties,
-  which computes all of the blocks itself rather than through these
-  functors. A functor takes only a molecule, so it computes its block with
-  the default OsmordredOptions (only the InformationContent block reads
-  them) and without a timeout. The functors are not added to
-  Properties::registry, so Properties() and Properties::getAvailableProperties()
-  are unchanged, and where a name is also a standard descriptor (BertzCT and the
-  VSA bins) getProperty() returns the standard one.
+  These are independent of the registered properties and are intended
+  to be used standalone.
 */
 RDKIT_DESCRIPTORS_EXPORT const std::vector<boost::shared_ptr<PropertyFunctor>> &
 getOsmordredProperties();
@@ -371,19 +349,17 @@ getOsmordredProperty(const std::string &name);
 RDKIT_DESCRIPTORS_EXPORT std::vector<double> calcOsmordred(
     const ROMol &mol, const OsmordredOptions &opts = OsmordredOptions());
 
-// Batch from SMILES: parses each SMILES with SmilesToMol() -> NEW mol.
-// Tautomer canonical LOST.
+// Calculated osmordred from smiles, convenience function
 RDKIT_DESCRIPTORS_EXPORT std::vector<std::vector<double>> calcOsmordred(
     const std::vector<std::string> &smiles_list, int n_jobs = 0,
     const OsmordredOptions &opts = OsmordredOptions());
 
-// Batch from mol objects (Python Mol via ToBinary/MolPickler). PRESERVES
-// tautomer canonical.
+// Batch from mol objects
 RDKIT_DESCRIPTORS_EXPORT std::vector<std::vector<double>> calcOsmordred(
     const std::vector<const ROMol *> &mols, int n_jobs = 0,
     const OsmordredOptions &opts = OsmordredOptions());
 
-// Get descriptor names in the same order as calcOsmordred returns values
+// Return the names of the calculated descriptors
 RDKIT_DESCRIPTORS_EXPORT std::vector<std::string> getOsmordredDescriptorNames();
 RDKIT_DESCRIPTORS_EXPORT unsigned int getNumOsmordredDescriptors();
 
