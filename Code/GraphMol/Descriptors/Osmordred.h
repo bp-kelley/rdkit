@@ -347,11 +347,14 @@ const std::string osmordredVersion = "1.0.0";
   functors can be mixed with the standard ones in a Properties, e.g.
   Properties({"exactmw", "Vabc"}); Properties::getProperty() finds them by
   name. A block is computed once per molecule however many of its values are
-  requested. The functors use the default OsmordredOptions and have no
-  timeout. They are not added to Properties::registry, so Properties() and
-  Properties::getAvailableProperties() are unchanged, and where a name is
-  also a standard descriptor (BertzCT and the VSA bins) getProperty()
-  returns the standard one.
+  requested. The options and the timeout belong to OsmordredProperties,
+  which computes all of the blocks itself rather than through these
+  functors. A functor takes only a molecule, so it computes its block with
+  the default OsmordredOptions (only the InformationContent block reads
+  them) and without a timeout. The functors are not added to
+  Properties::registry, so Properties() and Properties::getAvailableProperties()
+  are unchanged, and where a name is also a standard descriptor (BertzCT and the
+  VSA bins) getProperty() returns the standard one.
 */
 RDKIT_DESCRIPTORS_EXPORT const std::vector<boost::shared_ptr<PropertyFunctor>> &
 getOsmordredProperties();

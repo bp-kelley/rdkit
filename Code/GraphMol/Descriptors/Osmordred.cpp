@@ -426,7 +426,9 @@ std::vector<double> calcWithTimeout(const ROMol &mol,
 }
 
 // Block B as a standalone vector function, for the property functors: it
-// builds its own context and uses the default options. A wrong-sized result
+// builds its own context and, since a functor takes only a molecule, uses
+// the default options (OsmordredProperties does not go through these
+// functions; it passes its own options to the blocks). A wrong-sized result
 // throws, so the functors' failure handling gives NaN for the block.
 template <size_t B>
 std::vector<double> blockVector(const ROMol &mol) {
