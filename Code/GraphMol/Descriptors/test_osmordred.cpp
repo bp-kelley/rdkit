@@ -1269,14 +1269,13 @@ TEST_CASE("osmordred property functors") {
 // definitions and are only reported. Run with: testOsmordred "[duplicates]"
 TEST_CASE("osmordred duplicates of standard descriptors", "[duplicates]") {
   using RDKit::Descriptors::Properties;
-  // (osmordred name, standard Properties name)
+  // (osmordred name, standard Properties name). Kier1-3 are the kappa
+  // shape indices without the Hall-Kier alpha correction and have no
+  // standard counterpart; KierAlpha1-3 correspond to kappa1-3.
   std::vector<std::pair<std::string, std::string>> pairs = {
       {"BertzCT", "BertzCT"},
       {"LabuteASA", "labuteASA"},
       {"Flexibility", "Phi"},
-      {"Kier1", "kappa1"},
-      {"Kier2", "kappa2"},
-      {"Kier3", "kappa3"},
       {"KierAlpha1", "kappa1"},
       {"KierAlpha2", "kappa2"},
       {"KierAlpha3", "kappa3"},
