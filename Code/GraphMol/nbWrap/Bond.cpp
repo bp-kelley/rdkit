@@ -335,7 +335,9 @@ struct bond_wrapper {
 
         .doc() = bondClassDoc.c_str();
 
-    nb::enum_<Bond::BondType>(m, "BondType")
+    // arithmetic (an IntEnum) so values compare and sort as they do with
+    // boost.python; e.g. mordred sorts bond types
+    nb::enum_<Bond::BondType>(m, "BondType", nb::is_arithmetic())
         .value("UNSPECIFIED", Bond::UNSPECIFIED)
         .value("SINGLE", Bond::SINGLE)
         .value("DOUBLE", Bond::DOUBLE)
