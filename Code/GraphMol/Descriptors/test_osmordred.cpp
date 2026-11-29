@@ -1280,6 +1280,31 @@ TEST_CASE("osmordred property functors") {
 // descriptor. The identical ones are computed with the standard functions,
 // so they must stay identical; the ones in knownDifferent use their own
 // definitions and are only reported. Run with: testOsmordred "[duplicates]"
+TEST_CASE("osmordred chi indices skip zero deltas") {
+  // isolated atoms (methane, counter-ions) have a zero delta; they must
+  // contribute nothing rather than 1/sqrt(0) = inf
+  const auto names = getOsmordredDescriptorNames();
+  auto col = [&names](const std::string &name) {
+    auto it = std::find(names.begin(), names.end(), name);
+    REQUIRE(it != names.end());
+    return std::distance(names.begin(), it);
+  };
+  for (const auto smi : {"C", "CC(=O)[O-].[Na+]", "[NH4+].[Cl-]"}) {
+    INFO(smi);
+    std::unique_ptr<RWMol> mol(SmilesToMol(smi));
+    REQUIRE(mol);
+    const auto vals = calcOsmordred(*mol);
+    for (const auto name : {"Xp-0d", "Xp-0dv", "AXp-0d", "AXp-0dv"}) {
+      INFO(name);
+      CHECK(std::isfinite(vals[col(name)]));
+    }
+  }
+  std::unique_ptr<RWMol> methane(SmilesToMol("C"));
+  const auto vals = calcOsmordred(*methane);
+  CHECK(vals[col("Xp-0d")] == 0.0);
+  CHECK(vals[col("Xp-0dv")] == 0.0);
+}
+
 TEST_CASE("osmordred duplicates of standard descriptors", "[duplicates]") {
   using RDKit::Descriptors::Properties;
   // (osmordred name, standard Properties name). Kier1-3 are the kappa
