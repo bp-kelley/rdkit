@@ -100,7 +100,6 @@ TEST_CASE("Osmordred Basic Functionality") {
     REQUIRE(!calcTopologicalIndex(*mol).empty());
 
     // double
-    REQUIRE(calcBertzCT(*mol) > 0.0);
     REQUIRE(Descriptors::calcBalabanJUnweighted(*mol) > 0.0);
     REQUIRE(calcVertexAdjacencyInformation(*mol) > 0.0);
     REQUIRE(calcLogS(*mol) == Catch::Approx(-7.7054571933));
@@ -282,7 +281,6 @@ TEST_CASE("Osmordred Edge Cases") {
     
     // Test that all functions work with larger molecules
     REQUIRE(!calcABCIndex(*mol).empty());
-    REQUIRE(calcBertzCT(*mol) > 0.0);
     REQUIRE(!calcWienerIndex(*mol).empty());
     REQUIRE(calcVdwVolumeABC(*mol) > 0.0);
     REQUIRE(!calcTopoPSA(*mol).empty());
@@ -1276,10 +1274,6 @@ TEST_CASE("osmordred property functors") {
   }
 }
 
-// Compares every osmordred descriptor that duplicates a standard RDKit
-// descriptor. The identical ones are computed with the standard functions,
-// so they must stay identical; the ones in knownDifferent use their own
-// definitions and are only reported. Run with: testOsmordred "[duplicates]"
 TEST_CASE("osmordred chi indices skip zero deltas") {
   // isolated atoms (methane, counter-ions) have a zero delta; they must
   // contribute nothing rather than 1/sqrt(0) = inf
@@ -1305,6 +1299,10 @@ TEST_CASE("osmordred chi indices skip zero deltas") {
   CHECK(vals[col("Xp-0dv")] == 0.0);
 }
 
+// Compares every osmordred descriptor that duplicates a standard RDKit
+// descriptor. The identical ones are computed with the standard functions,
+// so they must stay identical; the ones in knownDifferent use their own
+// definitions and are only reported. Run with: testOsmordred "[duplicates]"
 TEST_CASE("osmordred duplicates of standard descriptors", "[duplicates]") {
   using RDKit::Descriptors::Properties;
   // (osmordred name, standard Properties name). Kier1-3 are the kappa
@@ -1422,6 +1420,9 @@ TEST_CASE("osmordred duplicates of standard descriptors", "[duplicates]") {
         const double diff = std::isnan(a) || std::isnan(b)
                                 ? std::numeric_limits<double>::infinity()
                                 : std::abs(a - b);
+        std::cerr << pairs[p].first << " " << smi << ": " << a << " vs " << b
+                  << std::endl;
+
         if (!st.differ || diff > st.maxDiff) {
           std::ostringstream ex;
           ex << smi << ": " << a << " vs " << b;

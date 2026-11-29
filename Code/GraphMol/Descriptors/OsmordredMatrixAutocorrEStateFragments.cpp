@@ -1204,10 +1204,8 @@ std::vector<double> calcHEStateDescs(const ROMol &mol) {
   return results;
 }
 
-// Contribution of one subgraph (or atom) with delta product c to a chi index.
-// A zero delta (an atom with no heavy neighbours, or one whose valence
-// electrons are all bonded to hydrogens) contributes nothing, as in the
-// standard RDKit chi descriptors, instead of 1/sqrt(0) = inf.
+// Returns 0 not inf for nonbounded or non-heavy atom neighbors
+//   i.e. value == 0
 static inline double chiTerm(double c) {
   return c != 0.0 ? 1.0 / std::sqrt(c) : 0.0;
 }
@@ -1528,8 +1526,8 @@ std::vector<double> calcAllChiDescriptors(const ROMol &mol) {
       cd *= sigmaElectrons[node];     // d
       cdv *= valenceElectrons[node];  // dv
     }
-    *xd += chiTerm(cd);
-    *xdv += chiTerm(cdv);
+    *xd += 1.0 / std::sqrt(cd);
+    *xdv += 1.0 / std::sqrt(cdv);
   };
   SubgraphWalker<decltype(accumulate)> walker(mol, 7, accumulate);
   walker.run();
