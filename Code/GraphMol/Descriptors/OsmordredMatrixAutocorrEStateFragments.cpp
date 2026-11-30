@@ -1212,7 +1212,7 @@ std::vector<double> calcHEStateDescs(const ROMol &mol) {
 static inline double chiTerm(double c) {
   return c != 0.0 ? 1.0 / std::sqrt(c) : 0.0;
 }
-  
+
 // Chi computation Chain dv and d from 3 to 7 orders
 std::vector<double> calcChichain(const ROMol &mol) {
   // Output vector: First 10 elements are MPC 2-10 and Total, next 11 are piPC
