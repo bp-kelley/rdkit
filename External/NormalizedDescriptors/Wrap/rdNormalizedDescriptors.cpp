@@ -48,6 +48,25 @@ python::tuple getFractions(const CumulativeHistogram &table) {
   return toTuple(table.getFractions());
 }
 
+// Tables are returned to python as shared pointers, so a table object stays
+// valid after its set replaces it or is garbage collected. CumulativeHistogram
+// has no mutating methods in python, so dropping the const is safe.
+std::shared_ptr<CumulativeHistogram> getTableByName(const HistogramSet &tables,
+                                                    const std::string &name) {
+  return std::const_pointer_cast<CumulativeHistogram>(
+      tables.getTablePtr(name));
+}
+
+std::shared_ptr<CumulativeHistogram> getTableByIndex(const HistogramSet &tables,
+                                                     size_t idx) {
+  return std::const_pointer_cast<CumulativeHistogram>(tables.getTablePtr(idx));
+}
+
+void addTableHelper(HistogramSet &tables, const std::string &name,
+                    std::shared_ptr<CumulativeHistogram> table) {
+  tables.addTable(name, HistogramSet::TablePtr(std::move(table)));
+}
+
 python::list getNames(const HistogramSet &tables) {
   python::list res;
   for (const auto &name : tables.getNames()) {
@@ -129,7 +148,7 @@ BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
       "port of the RDKit2DHistogramNormalized descriptors from "
       "descriptastorus";
 
-  python::class_<CumulativeHistogram>(
+  python::class_<CumulativeHistogram, std::shared_ptr<CumulativeHistogram>>(
       "CumulativeHistogram",
       "A cumulative histogram for one descriptor: the left edge of each bin "
       "and the fraction of the reference set in that bin or below it.\n"
@@ -154,25 +173,20 @@ BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
       "HistogramSet",
       "A collection of histogram tables keyed by descriptor name",
       python::init<>(python::args("self")))
-      .def("AddTable", &HistogramSet::addTable,
+      .def("AddTable", addTableHelper,
            (python::arg("self"), python::arg("name"), python::arg("table")),
-           "adds (or replaces) the table for a descriptor")
+           "adds (or replaces) the table for a descriptor. The table is "
+           "shared, not copied")
       .def("HasTable", &HistogramSet::hasTable,
            (python::arg("self"), python::arg("name")))
-      .def("GetTable",
-           (const CumulativeHistogram &(HistogramSet::*)(size_t) const) &
-               HistogramSet::getTable,
+      .def("GetTable", getTableByIndex,
            (python::arg("self"), python::arg("idx")),
-           python::return_internal_reference<1>(),
            "returns the table with an index, raises IndexError if out of "
-           "range")
-      .def("GetTable",
-           (const CumulativeHistogram &(HistogramSet::*)(const std::string &)
-                const) &
-               HistogramSet::getTable,
+           "range. The table stays valid if the set is changed or deleted")
+      .def("GetTable", getTableByName,
            (python::arg("self"), python::arg("name")),
-           python::return_internal_reference<1>(),
-           "returns the table for a descriptor, raises KeyError if missing")
+           "returns the table for a descriptor, raises KeyError if missing. "
+           "The table stays valid if the set is changed or deleted")
       .def("GetNames", getNames, python::arg("self"),
            "returns the descriptor names, in index order")
       .def("GetTableIndex", &HistogramSet::getTableIndex,

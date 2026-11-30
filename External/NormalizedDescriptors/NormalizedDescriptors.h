@@ -72,23 +72,44 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT CumulativeHistogram {
 
   Fields are whitespace separated. Blank lines and lines starting with '#'
   are ignored.
+
+  Memory model: each table is held by a std::shared_ptr to an immutable
+  CumulativeHistogram. Adding tables never moves existing ones, replacing a
+  table swaps in a new pointer rather than overwriting the old table, and
+  copying a set shares its tables instead of copying the bins. Use
+  getTablePtr() to keep a table alive independently of the set; a reference
+  from getTable() stays valid only while the set still holds that table (i.e.
+  until it is replaced or the set is destroyed).
 */
 class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
  public:
+  using TablePtr = std::shared_ptr<const CumulativeHistogram>;
+
   HistogramSet() = default;
 
   //! adds (or replaces) the table for descriptor \c name
   /*!
     A new table gets the next index (see getTableIndex()); replacing a table
-    keeps its index.
+    keeps its index. Holders of the replaced table (see getTablePtr()) keep
+    the old table.
   */
   void addTable(const std::string &name, CumulativeHistogram table);
+  //! as above, sharing \c table instead of copying it. \c table must not be
+  //! null.
+  void addTable(const std::string &name, TablePtr table);
   bool hasTable(const std::string &name) const;
   //! throws a KeyErrorException if \c name has no table
   const CumulativeHistogram &getTable(const std::string &name) const;
   //! returns the table with index \c idx, throws an IndexErrorException if
   //! \c idx is out of range
   const CumulativeHistogram &getTable(size_t idx) const;
+  //! returns a shared pointer to the table for \c name, which stays valid
+  //! after the table is replaced or the set is destroyed. Throws a
+  //! KeyErrorException if \c name has no table.
+  TablePtr getTablePtr(const std::string &name) const;
+  //! as above, by index. Throws an IndexErrorException if \c idx is out of
+  //! range.
+  TablePtr getTablePtr(size_t idx) const;
   //! returns the index of the table for \c name, or -1 if there is none
   int getTableIndex(const std::string &name) const;
   //! returns the descriptor names, in index order
@@ -105,7 +126,8 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
   double normalize(size_t idx, double value) const;
 
   //! reads tables from \c inStream, adding them to this set
-  /*! throws a ValueErrorException on malformed input */
+  /*! throws a ValueErrorException on malformed input; the set is unchanged
+      when that happens */
   void loadFromStream(std::istream &inStream);
   //! reads tables from the file \c fileName, adding them to this set
   void loadFromFile(const std::string &fileName);
@@ -113,7 +135,8 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
   void writeToStream(std::ostream &outStream) const;
 
  private:
-  std::vector<CumulativeHistogram> d_tables;
+  // d_tables[i] is the table for d_names[i]; d_index maps a name to i
+  std::vector<TablePtr> d_tables;
   std::vector<std::string> d_names;
   std::map<std::string, size_t> d_index;
 };
@@ -181,8 +204,9 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT NormalizedProperties
  private:
   std::vector<std::string> d_descriptorNames;
   std::shared_ptr<const HistogramSet> d_tables;
-  // table index for each descriptor, -1 if it has none
-  std::vector<int> d_tableIndex;
+  // the table for each descriptor, null if it has none. These co-own the
+  // tables, so they stay valid whatever happens to the set they came from.
+  std::vector<HistogramSet::TablePtr> d_descriptorTables;
 };
 
 //! returns the names of the descriptors calculated by
