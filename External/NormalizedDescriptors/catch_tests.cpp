@@ -17,6 +17,7 @@
 #include <limits>
 #include <memory>
 #include <sstream>
+#include <string>
 
 #include <GraphMol/ROMol.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
@@ -103,6 +104,37 @@ histogram bar 2
     CHECK(tables.getTableIndex("foo") == 0);
     CHECK(tables.size() == 2);
     CHECK(tables.normalize(0, 0.5) == 0.6);
+  }
+  SECTION("tables outlive changes to the set") {
+    auto fooPtr = tables.getTablePtr("foo");
+    const auto *barAddr = &tables.getTable("bar");
+    // adding tables never moves the existing ones
+    for (int i = 0; i < 100; ++i) {
+      tables.addTable("t" + std::to_string(i),
+                      CumulativeHistogram({0.0}, {1.0}));
+    }
+    CHECK(&tables.getTable("bar") == barAddr);
+    // replacing a table leaves holders of the old one alone
+    tables.addTable("foo", CumulativeHistogram({0, 1}, {0.3, 0.6}));
+    CHECK(tables.normalize("foo", 2.5) == 1.0);
+    CHECK(fooPtr->normalize(2.5) == 0.5);
+    CHECK(fooPtr.get() != tables.getTablePtr("foo").get());
+    // copies share tables until one of them replaces a table
+    HistogramSet copy(tables);
+    CHECK(copy.getTablePtr("bar") == tables.getTablePtr("bar"));
+    copy.addTable("bar", CumulativeHistogram({0}, {0.9}));
+    CHECK(tables.normalize("bar", 0.0) == 0.75);
+    CHECK(copy.normalize("bar", 0.0) == 0.9);
+    CHECK_THROWS_AS(tables.addTable("nul", HistogramSet::TablePtr()),
+                    ValueErrorException);
+    CHECK_THROWS_AS(tables.getTablePtr("baz"), KeyErrorException);
+    CHECK_THROWS_AS(tables.getTablePtr(1000), IndexErrorException);
+  }
+  SECTION("a failed load leaves the set unchanged") {
+    std::istringstream bad("histogram baz 1\n0 0.5\nhistogram qux 2\n0 0\n");
+    CHECK_THROWS_AS(tables.loadFromStream(bad), ValueErrorException);
+    CHECK(tables.size() == 2);
+    CHECK(!tables.hasTable("baz"));
   }
   SECTION("missing descriptors normalize to 0") {
     CHECK(!tables.hasTable("baz"));
@@ -262,6 +294,9 @@ TEST_CASE("NormalizedProperties") {
     HistogramSet tables;
     tables.addTable("ExactMolWt", CumulativeHistogram({0, 200}, {0.25, 0.5}));
     NormalizedProperties props({"ExactMolWt", "NumHDonors"}, tables);
+    // the properties keep their tables when the set changes or goes away
+    tables.addTable("ExactMolWt", CumulativeHistogram({0}, {0.99}));
+    tables = HistogramSet();
     CHECK(props.getPropertyNames() ==
           std::vector<std::string>{"ExactMolWt", "NumHDonors"});
     auto raw = props.computeRawProperties(*mol);

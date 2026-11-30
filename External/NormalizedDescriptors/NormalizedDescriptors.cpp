@@ -53,22 +53,31 @@ double CumulativeHistogram::normalize(double value) const {
 
 void HistogramSet::addTable(const std::string &name,
                             CumulativeHistogram table) {
+  addTable(name, std::make_shared<const CumulativeHistogram>(std::move(table)));
+}
+
+void HistogramSet::addTable(const std::string &name, TablePtr table) {
+  if (!table) {
+    throw ValueErrorException("HistogramSet::addTable: null table for " +
+                              name);
+  }
   auto it = d_index.find(name);
   if (it != d_index.end()) {
+    // swap in the new table; anyone holding the old one keeps it
     d_tables[it->second] = std::move(table);
     return;
   }
   auto idx = d_tables.size();
   d_tables.push_back(std::move(table));
   d_names.push_back(name);
-  d_index[name] = idx;
+  d_index.emplace(name, idx);
 }
 
 bool HistogramSet::hasTable(const std::string &name) const {
   return d_index.find(name) != d_index.end();
 }
 
-const CumulativeHistogram &HistogramSet::getTable(
+HistogramSet::TablePtr HistogramSet::getTablePtr(
     const std::string &name) const {
   auto it = d_index.find(name);
   if (it == d_index.end()) {
@@ -77,11 +86,20 @@ const CumulativeHistogram &HistogramSet::getTable(
   return d_tables[it->second];
 }
 
-const CumulativeHistogram &HistogramSet::getTable(size_t idx) const {
+HistogramSet::TablePtr HistogramSet::getTablePtr(size_t idx) const {
   if (idx >= d_tables.size()) {
     throw IndexErrorException(static_cast<int>(idx));
   }
   return d_tables[idx];
+}
+
+const CumulativeHistogram &HistogramSet::getTable(
+    const std::string &name) const {
+  return *getTablePtr(name);
+}
+
+const CumulativeHistogram &HistogramSet::getTable(size_t idx) const {
+  return *getTablePtr(idx);
 }
 
 int HistogramSet::getTableIndex(const std::string &name) const {
@@ -94,7 +112,7 @@ double HistogramSet::normalize(const std::string &name, double value) const {
   if (it == d_index.end()) {
     return 0.0;
   }
-  return d_tables[it->second].normalize(value);
+  return d_tables[it->second]->normalize(value);
 }
 
 double HistogramSet::normalize(size_t idx, double value) const {
@@ -123,6 +141,8 @@ bool getDataLine(std::istream &inStream, std::string &line,
 }  // namespace
 
 void HistogramSet::loadFromStream(std::istream &inStream) {
+  // parse into a scratch set so that a malformed stream leaves this one alone
+  HistogramSet loaded;
   std::string line;
   unsigned int lineNum = 0;
   while (getDataLine(inStream, line, lineNum)) {
@@ -147,7 +167,11 @@ void HistogramSet::loadFromStream(std::istream &inStream) {
         parseError("bad histogram bin for " + name, lineNum);
       }
     }
-    addTable(name, CumulativeHistogram(std::move(edges), std::move(fractions)));
+    loaded.addTable(name,
+                    CumulativeHistogram(std::move(edges), std::move(fractions)));
+  }
+  for (size_t i = 0; i < loaded.size(); ++i) {
+    addTable(loaded.d_names[i], loaded.d_tables[i]);
   }
 }
 
@@ -163,7 +187,7 @@ void HistogramSet::writeToStream(std::ostream &outStream) const {
   auto oldPrecision =
       outStream.precision(std::numeric_limits<double>::max_digits10);
   for (size_t i = 0; i < d_tables.size(); ++i) {
-    const auto &table = d_tables[i];
+    const auto &table = *d_tables[i];
     outStream << "histogram " << d_names[i] << " " << table.getEdges().size()
               << "\n";
     for (size_t j = 0; j < table.getEdges().size(); ++j) {
