@@ -11,6 +11,7 @@
 #ifndef RD_FILEPARSERUTILS_H
 #define RD_FILEPARSERUTILS_H
 
+#include <functional>
 #include <string>
 #include <iostream>
 #include <RDGeneral/BoostStartInclude.h>
@@ -91,6 +92,32 @@ RDKIT_FILEPARSERS_EXPORT bool ParseV2000CTAB(
     std::istream *inStream, unsigned int &line, RWMol *mol, Conformer *&conf,
     bool &chiralityPossible, unsigned int &nAtoms, unsigned int &nBonds,
     bool strictParsing = true);
+
+//! reads the SD data items that follow a mol block in an SD file
+/*!
+  Reads lines from \c inStream until a line starting with \c "$$$$" (the
+  record terminator) or the end of the input is reached. For each data item
+  (a header line starting with \c '>' containing a label in angle brackets,
+  followed by one or more value lines and terminated by a blank line)
+  \c onDataItem is called with the label and the value. Multi-line values are
+  joined with \c '\n'.
+
+  Data headers without a label are skipped. Text that is not part of a data
+  item causes a FileParseException if \c strictParsing is true, otherwise it
+  is ignored with a warning.
+
+  \param inStream      the stream to read from
+  \param line          the current line number, updated as lines are read
+  \param strictParsing toggles strict handling of data that is not part of
+                       a data item
+  \param onDataItem    called with (label, value) for each data item
+
+  \return whether or not the \c "$$$$" record terminator was found
+*/
+RDKIT_FILEPARSERS_EXPORT bool parseSDDataItems(
+    std::istream &inStream, unsigned int &line, bool strictParsing,
+    const std::function<void(const std::string &, const std::string &)>
+        &onDataItem);
 
 //! finishes up the processing (sanitization, etc.) of a molecule read from
 //! CTAB

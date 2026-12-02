@@ -34,6 +34,7 @@ rdkit_library(FileParsers
     MolSGroupParsing.cpp MolSGroupWriting.cpp
     MolFileStereochem.cpp MolFileWriter.cpp
     ForwardSDMolSupplier.cpp SDMolSupplier.cpp SDWriter.cpp
+    SDRecordReader.cpp
     SmilesMolSupplier.cpp
     SmilesWriter.cpp
     TDTMolSupplier.cpp
@@ -68,6 +69,7 @@ rdkit_headers(CDXMLParser.h
     MultithreadedSmilesMolSupplier.h
     MultithreadedSDMolSupplier.h
     PNGParser.h
+    SDRecordReader.h
     DEST GraphMol/FileParsers)
 
 rdkit_test(fileParsersTest1 test1.cpp
@@ -105,6 +107,9 @@ rdkit_catch_test(fileParsersCatchTest file_parsers_catch.cpp
     LINK_LIBRARIES FileParsers)
 
 rdkit_catch_test(macromolsCatchTest macromols_catch.cpp
+    LINK_LIBRARIES FileParsers)
+
+rdkit_catch_test(testSDRecordReader sd_record_reader_catch.cpp
     LINK_LIBRARIES FileParsers)
 
 rdkit_catch_test(testPropertyLists testPropertyLists.cpp
