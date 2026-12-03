@@ -841,6 +841,7 @@ void wrap_compressedsdsupplier(nb::module_ &m);
 #endif
 void wrap_sdsupplier(nb::module_ &m);
 void wrap_forwardsdsupplier(nb::module_ &m);
+void wrap_sdrecordsupplier(nb::module_ &m);
 void wrap_tdtsupplier(nb::module_ &m);
 void wrap_smisupplier(nb::module_ &m);
 #ifdef RDK_BUILD_MAEPARSER_SUPPORT
@@ -2864,6 +2865,7 @@ NB_MODULE(rdmolfiles, m) {
 #endif
   wrap_sdsupplier(m);
   wrap_forwardsdsupplier(m);
+  wrap_sdrecordsupplier(m);
   wrap_tdtsupplier(m);
   wrap_smisupplier(m);
 #ifdef RDK_BUILD_MAEPARSER_SUPPORT

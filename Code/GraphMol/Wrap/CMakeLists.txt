@@ -33,7 +33,7 @@ if(RDK_BUILD_COMPRESSED_SUPPLIERS)
     set(compressedsupplier CompressedSDMolSupplier.cpp)
 endif()
 set(rdmolfiles_sources rdmolfiles.cpp
-                       ForwardSDMolSupplier.cpp ${maesupplier}
+                       ForwardSDMolSupplier.cpp SDRecordSupplier.cpp ${maesupplier}
                        SDMolSupplier.cpp TDTMolSupplier.cpp ${compressedsupplier}
                        SmilesMolSupplier.cpp SmilesWriter.cpp SDWriter.cpp
                        TDTWriter.cpp
@@ -87,6 +87,9 @@ if (RDK_TEST_MULTITHREADED)
   add_pytest(pyTestMultithreadedMolSupplier
          ${CMAKE_CURRENT_SOURCE_DIR}/testMultithreadedMolSupplier.py)
 endif (RDK_TEST_MULTITHREADED)
+
+add_pytest(pyTestSDRecordSupplier
+         ${CMAKE_CURRENT_SOURCE_DIR}/testSDRecordSupplier.py)
 
 add_pytest(pyTestPropertyLists
          ${CMAKE_CURRENT_SOURCE_DIR}/testPropertyLists.py)

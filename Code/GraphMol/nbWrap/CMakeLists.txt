@@ -45,6 +45,7 @@ if(RDK_BUILD_COMPRESSED_SUPPLIERS)
 endif()
 set(rdmolfiles_sources rdmolfiles.cpp
                        ForwardSDMolSupplier.cpp 
+                       SDRecordSupplier.cpp
                        ${maesupplier}
                        SDMolSupplier.cpp 
                        TDTMolSupplier.cpp 
@@ -95,6 +96,9 @@ add_pytest(pyTestSCSR
 
 add_pytest(pySubstructureMatch
          ${CMAKE_CURRENT_SOURCE_DIR}/../Wrap/testSubstructureMatch.py)
+
+add_pytest(pyTestSDRecordSupplier
+         ${CMAKE_CURRENT_SOURCE_DIR}/../Wrap/testSDRecordSupplier.py)
 #
 #
 #

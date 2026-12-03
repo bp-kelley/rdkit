@@ -878,6 +878,7 @@ void wrap_compressedsdsupplier();
 #endif
 void wrap_sdsupplier();
 void wrap_forwardsdsupplier();
+void wrap_sdrecordsupplier();
 void wrap_tdtsupplier();
 void wrap_smisupplier();
 #ifdef RDK_BUILD_MAEPARSER_SUPPORT
@@ -2944,6 +2945,7 @@ BOOST_PYTHON_MODULE(rdmolfiles) {
 #endif
   wrap_sdsupplier();
   wrap_forwardsdsupplier();
+  wrap_sdrecordsupplier();
   wrap_tdtsupplier();
   wrap_smisupplier();
 #ifdef RDK_BUILD_MAEPARSER_SUPPORT
