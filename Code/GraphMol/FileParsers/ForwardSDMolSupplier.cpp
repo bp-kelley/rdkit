@@ -21,6 +21,7 @@
 #include "FileParserUtils.h"
 
 #include <fstream>
+#include <functional>
 #include <sstream>
 #include <string>
 
@@ -60,9 +61,17 @@ void ForwardSDMolSupplier::reset() {
   UNDER_CONSTRUCTION("reset() not supported for ForwardSDMolSuppliers();");
 }
 
-void ForwardSDMolSupplier::readMolProps(ROMol &mol) {
-  PRECONDITION(dp_inStream, "no stream");
-  d_line++;
+}  // namespace FileParsers
+}  // namespace v2
+
+namespace FileParserUtils {
+
+bool parseSDDataItems(
+    std::istream &inStream, unsigned int &line, bool strictParsing,
+    const std::function<void(const std::string &, const std::string &)>
+        &onDataItem) {
+  auto *dp_inStream = &inStream;
+  line++;
   bool hasProp = false;
   bool warningIssued = false;
   std::string dlabel = "";
@@ -93,23 +102,24 @@ void ForwardSDMolSupplier::readMolProps(ROMol &mol) {
           // we either do not have a data label or the label is empty
           // no data label ignore until next data item
           // i.e. until we hit a blank line
-          d_line++;
+          line++;
           std::getline(*dp_inStream, inl);
           tempStr = inl;
           auto stmp = FileParserUtils::strip(tempStr);
           while (stmp.length() != 0) {
-            d_line++;
-            std::getline(*dp_inStream, inl);
-            tempStr = inl;
             if (dp_inStream->eof()) {
               throw FileParseException("End of data field name not found");
             }
+            line++;
+            std::getline(*dp_inStream, inl);
+            tempStr = inl;
+            stmp = FileParserUtils::strip(tempStr);
           }
         } else {
           dlabel = tempStr.substr(sl + 1, se - sl - 1);
           // we know the label - now read in the relevant properties
           // until we hit a blank line
-          d_line++;
+          line++;
           std::getline(*dp_inStream, inl);
           tempStr = inl;
 
@@ -130,7 +140,7 @@ void ForwardSDMolSupplier::readMolProps(ROMol &mol) {
               }
               prop += tempStr;
             }
-            d_line++;
+            line++;
             // erase inl in case the file does not end with a carriage
             // return (we will end up in an infinite loop if we don't do
             // this and we do not check for EOF in this while loop body)
@@ -143,14 +153,10 @@ void ForwardSDMolSupplier::readMolProps(ROMol &mol) {
               stmp = FileParserUtils::strip(tempStr);
             }
           }
-          mol.setProp(dlabel, prop);
-          if (df_processPropertyLists) {
-            // apply this as an atom property list if that's appropriate
-            FileParserUtils::processMolPropertyList(mol, dlabel);
-          }
+          onDataItem(dlabel, prop);
         }
       } else {
-        if (d_params.strictParsing) {
+        if (strictParsing) {
           // at this point we should always be at a line starting with '>'
           // following a blank line. If this is not true and df_strictParsing
           // is true, then throw an exception, otherwise truncate the rest of
@@ -176,10 +182,37 @@ void ForwardSDMolSupplier::readMolProps(ROMol &mol) {
         }
       }
     }
-    d_line++;
+    line++;
     std::getline(*dp_inStream, inl);
     tempStr = inl;
   }
+  // a line starting with "$$$$" terminates the record
+  return tempStr.starts_with("$$$$");
+}
+
+}  // namespace FileParserUtils
+
+namespace v2 {
+namespace FileParsers {
+
+void ForwardSDMolSupplier::readMolProps(ROMol &mol) {
+  PRECONDITION(dp_inStream, "no stream");
+  unsigned int line = d_line;
+  try {
+    FileParserUtils::parseSDDataItems(
+        *dp_inStream, line, d_params.strictParsing,
+        [&](const std::string &label, const std::string &value) {
+          mol.setProp(label, value);
+          if (df_processPropertyLists) {
+            // apply this as an atom property list if that's appropriate
+            FileParserUtils::processMolPropertyList(mol, label);
+          }
+        });
+  } catch (...) {
+    d_line = line;
+    throw;
+  }
+  d_line = line;
 }
 
 std::unique_ptr<RWMol> ForwardSDMolSupplier::next() {
