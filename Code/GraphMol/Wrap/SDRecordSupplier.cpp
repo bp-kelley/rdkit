@@ -45,21 +45,24 @@ SDRecordSupplierParams makeParams(bool strictParsing,
 class PySDRecordSupplier {
  public:
   PySDRecordSupplier(python::object &fileobj, bool strictParsing,
-                     bool allowMissingFinalTerminator) {
+                     bool allowMissingFinalTerminator, bool asBytes)
+      : df_asBytes(asBytes) {
     dp_streambuf.reset(new streambuf(fileobj, 'b'));
     dp_inStream.reset(new streambuf::istream(*dp_streambuf));
     dp_supplier.reset(new SDRecordSupplier(
         *dp_inStream, makeParams(strictParsing, allowMissingFinalTerminator)));
   }
   PySDRecordSupplier(streambuf &input, bool strictParsing,
-                     bool allowMissingFinalTerminator) {
+                     bool allowMissingFinalTerminator, bool asBytes)
+      : df_asBytes(asBytes) {
     // the streambuf is owned by Python, with_custodian_and_ward keeps it alive
     dp_inStream.reset(new streambuf::istream(input));
     dp_supplier.reset(new SDRecordSupplier(
         *dp_inStream, makeParams(strictParsing, allowMissingFinalTerminator)));
   }
   PySDRecordSupplier(const std::string &filename, bool strictParsing,
-                     bool allowMissingFinalTerminator) {
+                     bool allowMissingFinalTerminator, bool asBytes)
+      : df_asBytes(asBytes) {
     auto inStream =
         std::make_unique<std::ifstream>(filename, std::ios_base::binary);
     if (!(*inStream) || inStream->bad()) {
@@ -86,9 +89,9 @@ class PySDRecordSupplier {
     }
     python::dict sdData;
     for (const auto &key : rec->sddata.keys()) {
-      sdData[key] = rec->sddata.getVal<std::string>(key);
+      sdData[toPython(key)] = toPython(rec->sddata.getVal<std::string>(key));
     }
-    return python::make_tuple(rec->lineNum, rec->molblock, sdData);
+    return python::make_tuple(rec->lineNum, toPython(rec->molblock), sdData);
   }
 
   bool atEnd() const { return !dp_supplier || dp_supplier->atEnd(); }
@@ -107,6 +110,16 @@ class PySDRecordSupplier {
   }
 
  private:
+  // returns bytes or a (UTF-8 decoded) str depending on df_asBytes
+  python::object toPython(const std::string &text) const {
+    if (df_asBytes) {
+      return python::object(python::handle<>(
+          PyBytes_FromStringAndSize(text.data(), text.size())));
+    }
+    return python::object(text);
+  }
+
+  bool df_asBytes = false;
   std::unique_ptr<streambuf> dp_streambuf;
   std::unique_ptr<std::istream> dp_inStream;
   std::unique_ptr<SDRecordSupplier> dp_supplier;
@@ -130,6 +143,10 @@ std::string sdRecordSupplierClassDoc =
   terminator. A malformed record raises a RuntimeError; the supplier skips to
   the next record, so reading can continue afterwards.
 
+  By default the mol block and the SD data labels and values are decoded as
+  UTF-8 (a record that is not valid UTF-8 raises UnicodeDecodeError). Pass
+  asBytes=True to get them as the raw bytes from the file instead.
+
   The input can be a file name, or a file-like object opened in binary mode
   (e.g. open('in.sdf', 'rb'), gzip.open('in.sdf.gz') or io.BytesIO).
 
@@ -148,20 +165,23 @@ struct sdrecordsup_wrap {
   static void wrap() {
     python::class_<PySDRecordSupplier, boost::noncopyable>(
         "SDRecordSupplier", sdRecordSupplierClassDoc.c_str(), python::no_init)
-        .def(python::init<python::object &, bool, bool>(
+        .def(python::init<python::object &, bool, bool, bool>(
             (python::arg("self"), python::arg("fileobj"),
              python::arg("strictParsing") = true,
-             python::arg("allowMissingFinalTerminator") =
-                 true))[python::with_custodian_and_ward_postcall<0, 2>()])
-        .def(python::init<streambuf &, bool, bool>(
+             python::arg("allowMissingFinalTerminator") = true,
+             python::arg("asBytes") =
+                 false))[python::with_custodian_and_ward_postcall<0, 2>()])
+        .def(python::init<streambuf &, bool, bool, bool>(
             (python::arg("self"), python::arg("streambuf"),
              python::arg("strictParsing") = true,
-             python::arg("allowMissingFinalTerminator") =
-                 true))[python::with_custodian_and_ward_postcall<0, 2>()])
-        .def(python::init<std::string, bool, bool>(
+             python::arg("allowMissingFinalTerminator") = true,
+             python::arg("asBytes") =
+                 false))[python::with_custodian_and_ward_postcall<0, 2>()])
+        .def(python::init<std::string, bool, bool, bool>(
             (python::arg("self"), python::arg("filename"),
              python::arg("strictParsing") = true,
-             python::arg("allowMissingFinalTerminator") = true)))
+             python::arg("allowMissingFinalTerminator") = true,
+             python::arg("asBytes") = false)))
         .def("__enter__",
              (PySDRecordSupplier * (*)(PySDRecordSupplier *)) & MolIOEnter,
              python::return_internal_reference<>())

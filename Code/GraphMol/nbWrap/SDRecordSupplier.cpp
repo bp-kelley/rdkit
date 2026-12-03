@@ -48,14 +48,16 @@ SDRecordSupplierParams makeParams(bool strictParsing,
 class PySDRecordSupplier {
  public:
   PySDRecordSupplier(nb::object fileobj, bool strictParsing,
-                     bool allowMissingFinalTerminator) {
+                     bool allowMissingFinalTerminator, bool asBytes)
+      : df_asBytes(asBytes) {
     dp_streambuf.reset(new streambuf(fileobj, 'b'));
     dp_inStream.reset(new streambuf::istream(*dp_streambuf));
     dp_supplier.reset(new SDRecordSupplier(
         *dp_inStream, makeParams(strictParsing, allowMissingFinalTerminator)));
   }
   PySDRecordSupplier(const std::string &filename, bool strictParsing,
-                     bool allowMissingFinalTerminator) {
+                     bool allowMissingFinalTerminator, bool asBytes)
+      : df_asBytes(asBytes) {
     auto inStream =
         std::make_unique<std::ifstream>(filename, std::ios_base::binary);
     if (!(*inStream) || inStream->bad()) {
@@ -80,10 +82,9 @@ class PySDRecordSupplier {
     }
     nb::dict sdData;
     for (const auto &key : rec->sddata.keys()) {
-      sdData[nb::str(key.c_str(), key.size())] =
-          rec->sddata.getVal<std::string>(key);
+      sdData[toPython(key)] = toPython(rec->sddata.getVal<std::string>(key));
     }
-    return nb::make_tuple(rec->lineNum, rec->molblock, sdData);
+    return nb::make_tuple(rec->lineNum, toPython(rec->molblock), sdData);
   }
 
   bool atEnd() const { return !dp_supplier || dp_supplier->atEnd(); }
@@ -102,6 +103,22 @@ class PySDRecordSupplier {
   }
 
  private:
+  // returns bytes or a (UTF-8 decoded) str depending on df_asBytes
+  nb::object toPython(const std::string &text) const {
+    if (df_asBytes) {
+      return nb::bytes(text.data(), text.size());
+    }
+    // decode directly so invalid UTF-8 raises UnicodeDecodeError (nb::str
+    // replaces it with a generic RuntimeError)
+    PyObject *res = PyUnicode_DecodeUTF8(
+        text.data(), static_cast<Py_ssize_t>(text.size()), nullptr);
+    if (!res) {
+      throw nb::python_error();
+    }
+    return nb::steal(res);
+  }
+
+  bool df_asBytes = false;
   std::unique_ptr<streambuf> dp_streambuf;
   std::unique_ptr<std::istream> dp_inStream;
   std::unique_ptr<SDRecordSupplier> dp_supplier;
@@ -125,6 +142,10 @@ std::string sdRecordSupplierClassDoc =
   terminator. A malformed record raises a RuntimeError; the supplier skips to
   the next record, so reading can continue afterwards.
 
+  By default the mol block and the SD data labels and values are decoded as
+  UTF-8 (a record that is not valid UTF-8 raises UnicodeDecodeError). Pass
+  asBytes=True to get them as the raw bytes from the file instead.
+
   The input can be a file name, or a file-like object opened in binary mode
   (e.g. open('in.sdf', 'rb'), gzip.open('in.sdf.gz') or io.BytesIO).
 
@@ -143,11 +164,12 @@ struct sdrecordsup_wrap {
   static void wrap(nb::module_ &m) {
     nb::class_<PySDRecordSupplier>(m, "SDRecordSupplier",
                                    sdRecordSupplierClassDoc.c_str())
-        .def(nb::init<const std::string &, bool, bool>(), "filename"_a,
-             "strictParsing"_a = true, "allowMissingFinalTerminator"_a = true)
-        .def(nb::init<nb::object, bool, bool>(), "fileobj"_a,
+        .def(nb::init<const std::string &, bool, bool, bool>(), "filename"_a,
              "strictParsing"_a = true, "allowMissingFinalTerminator"_a = true,
-             nb::keep_alive<1, 2>())
+             "asBytes"_a = false)
+        .def(nb::init<nb::object, bool, bool, bool>(), "fileobj"_a,
+             "strictParsing"_a = true, "allowMissingFinalTerminator"_a = true,
+             "asBytes"_a = false, nb::keep_alive<1, 2>())
         .def("__enter__",
              (PySDRecordSupplier * (*)(PySDRecordSupplier *)) & MolIOEnter,
              nb::rv_policy::reference_internal)

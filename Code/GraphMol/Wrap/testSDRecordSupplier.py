@@ -10,6 +10,7 @@ import gc
 import gzip
 import io
 import os
+import tempfile
 import unittest
 
 from rdkit import Chem, RDConfig
@@ -137,6 +138,42 @@ class TestSDRecordSupplier(unittest.TestCase):
       Chem.SDRecordSupplier(io.StringIO(data.decode()))
     with self.assertRaises(OSError):
       Chem.SDRecordSupplier(os.path.join(testDataDir, 'does_not_exist.sdf'))
+
+  def testAsBytes(self):
+    text = record(ethanol, ID='1', NAME='\u30a8\u30bf\u30ce\u30fc\u30eb')  # Japanese, UTF-8
+    recs = list(Chem.SDRecordSupplier(io.BytesIO(text.encode()), asBytes=True))
+    self.assertEqual(len(recs), 1)
+    lineNum, molBlock, sdData = recs[0]
+    self.assertEqual(molBlock, ethanol.encode())
+    self.assertEqual(sdData, {b'ID': b'1', b'NAME': '\u30a8\u30bf\u30ce\u30fc\u30eb'.encode()})
+    # UTF-8 also works as str
+    recs = list(Chem.SDRecordSupplier(io.BytesIO(text.encode())))
+    self.assertEqual(recs[0][2]['NAME'], '\u30a8\u30bf\u30ce\u30fc\u30eb')
+
+    # data that is not valid UTF-8 (Shift-JIS and Latin-1 here)
+    name = 'エタノール'.encode('shift_jis')
+    data = (ethanol.replace('ethanol', 'caf\u00e9', 1).encode('latin-1') + b'> <NAME>\n' + name +
+            b'\n\n$$$$\n' + record(ethanol, NAME='ok').encode())
+    recs = list(Chem.SDRecordSupplier(io.BytesIO(data), asBytes=True))
+    self.assertEqual(len(recs), 2)
+    self.assertTrue(recs[0][1].startswith(b'caf\xe9\n'))
+    self.assertEqual(recs[0][2][b'NAME'], name)
+    self.assertEqual(recs[0][2][b'NAME'].decode('shift_jis'), 'エタノール')
+
+    # as str the bad record raises, but reading can continue
+    suppl = Chem.SDRecordSupplier(io.BytesIO(data))
+    with self.assertRaises(UnicodeDecodeError):
+      next(suppl)
+    self.assertEqual(next(suppl)[2], {'NAME': 'ok'})
+    with self.assertRaises(StopIteration):
+      next(suppl)
+
+    # works for file names too
+    with tempfile.TemporaryDirectory() as tmpdir:
+      fname = os.path.join(tmpdir, 'latin1.sdf')
+      with open(fname, 'wb') as outf:
+        outf.write(data)
+      self.assertEqual(list(Chem.SDRecordSupplier(fname, asBytes=True)), recs)
 
   def testFileObjectLifetime(self):
     # the supplier keeps the file object alive
