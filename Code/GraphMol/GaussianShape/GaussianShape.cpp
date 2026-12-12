@@ -295,7 +295,7 @@ namespace {
   or probe's frame.
 
   So if an atom in the target is at x,y,z setting a custom start of
-    {{1,0,0,0}, {x,y,x}}
+    {{1,0,0,0}, {x,y,z}
   will move the centroid of the reference to that point.
   if you want to overlay probe atoms to target atoms, use normalize=False
   and make sure to subtract the probe's atom offset from it's centroid.
