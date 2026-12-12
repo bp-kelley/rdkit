@@ -44,10 +44,10 @@ enum class RDKIT_GAUSSIANSHAPE_EXPORT StartMode {
 
 //! \brief One starting point for the overlay optimisation.
 /*!
-  The fit is always rotated about he center by `rotation` and then moved by
+  The fit is always rotated about the center by `rotation` and then moved by
   `fitTranslation`, both expressed in the input coordinate frame.
 
-  This handles cases when the the shape is in the canonical(normalized) frame
+  This handles cases when the shape is in the canonical(normalized) frame
   and when it is not.
 
   A default ShapeStart is the Identity transform. (ROTATE_0)
