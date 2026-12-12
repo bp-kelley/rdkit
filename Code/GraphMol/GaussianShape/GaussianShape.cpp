@@ -275,21 +275,6 @@ StartMode decideStartModeFromEigenValues(const ShapeInput &refShape,
 }
 
 namespace {
-//! Centroid of the atoms (not the color features) of a shape
-RDGeom::Point3D shapeCentroid(const ShapeInput &shape) {
-  RDGeom::Point3D c;
-  const auto &coords = shape.getCoords();
-  const int nAtoms = shape.getNumAtoms();
-  if (nAtoms < 1) {
-    return c;
-  }
-  for (int i = 0; i < nAtoms; ++i) {
-    c += RDGeom::Point3D(coords[3 * i], coords[3 * i + 1], coords[3 * i + 2]);
-  }
-  c /= static_cast<double>(nAtoms);
-  return c;
-}
-
 //! ShapeInput's transform
   RDGeom::Transform3D transform(const std::array<double, 9> &r,
 				const std::array<double, 3> &t ) {
