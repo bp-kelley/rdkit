@@ -180,6 +180,24 @@ class TestCase(unittest.TestCase):
                                useSVG=True, drawOptions=dopts)
     self.assertIn("class='note'", svg)
 
+  def testEmptyGrids(self):
+    # an empty input gives an image one row high (see github #1829)
+    svg = Draw.MolsToGridImage([], useSVG=True)
+    self.assertIn("width='600px' height='200px'", svg)
+    svg = Draw.MolsMatrixToGridImage([], useSVG=True)
+    self.assertIn("width='200px' height='200px'", svg)
+    svg = Draw.MolsMatrixToGridImage([[]], useSVG=True)
+    self.assertIn("width='200px' height='200px'", svg)
+    svg = Draw.DrawMorganEnvs([], useSVG=True)
+    self.assertIn("width='450px' height='150px'", svg)
+    svg = Draw.DrawRDKitEnvs([], useSVG=True)
+    self.assertIn("width='450px' height='150px'", svg)
+    if hasattr(rdMolDraw2D, 'MolDraw2DCairo'):
+      img = Draw.MolsToGridImage(tuple())
+      self.assertEqual(img.size, (600, 200))
+      png = Draw.MolsToGridImage([], returnPNG=True)
+      self.assertTrue(png.startswith(b'\x89PNG'))
+
   def testMolsMatrixToLinear(self):
     mols, molsPerRow, legends, highlightAtomLists, highlightBondLists = Draw._MolsNestedToLinear(
       self.molsMatrix, self.legendsMatrix, self.highlightAtomListsMatrix,
@@ -466,6 +484,22 @@ class TestCase(unittest.TestCase):
     mol = Chem.MolFromSmiles(smiles)
     svg = Draw.MolToSVG(mol)
     self.assertTrue(svg)
+
+  def testMolToSVGWedgeBonds(self):
+    mol = Chem.MolFromSmiles('C[C@H](F)Cl')
+    wedge = r"<path class='bond-\d+ [^']+'[^>]*style='fill:#[0-9A-Fa-f]{6};"
+    self.assertRegex(Draw.MolToSVG(mol), wedge)
+    self.assertNotRegex(Draw.MolToSVG(mol, wedgeBonds=False), wedge)
+
+  def testMolToFileSVGWedgeBonds(self):
+    mol = Chem.MolFromSmiles('C[C@H](F)Cl')
+    wedge = r"<path class='bond-\d+ [^']+'[^>]*style='fill:#[0-9A-Fa-f]{6};"
+    with tempfile.TemporaryDirectory() as tmpdir:
+      filename = pathlib.Path(tmpdir) / 'mol.svg'
+      Draw.MolToFile(mol, filename)
+      self.assertRegex(filename.read_text(), wedge)
+      Draw.MolToFile(mol, filename, wedgeBonds=False)
+      self.assertNotRegex(filename.read_text(), wedge)
 
   def testHighlightMatch(self):
     smiles = "c1ccc(C)c(C)c1C"
